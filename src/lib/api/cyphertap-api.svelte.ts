@@ -19,6 +19,7 @@ import { getEncodedTokenV4 } from '@cashu/cashu-ts';
 import {
   ndkInstance,
   currentUser,
+  initReadonlyNDK,
   relayConnectionStatus
 } from '../stores/nostr.js';
 import {
@@ -410,8 +411,9 @@ export class CyphertapAPI {
     filter: SimpleNostrFilter,
     opts?: { relays?: string[] }
   ): Promise<SimpleNostrEvent[]> {
-    const ndk = get(ndkInstance);
-    if (!ndk) throw new Error('NDK not initialized');
+    // Reads need relays, not keys: with no session yet (a logged-out
+    // visitor following a share link) fall back to a signer-less pool.
+    const ndk = get(ndkInstance) ?? (await initReadonlyNDK());
 
     const subOpts = {
       closeOnEose: true,

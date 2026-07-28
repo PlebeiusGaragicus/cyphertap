@@ -82,6 +82,12 @@ export async function initNDK(signer: NDKSigner) {
       signer: signer,
       cacheAdapter: dexieAdapter,
     });
+  // A pre-existing instance may be the signer-less read-only one
+  // (initReadonlyNDK — visitor mode): logging in UPGRADES it in place
+  // rather than replacing it, so open subscriptions survive. Assigning on
+  // a fresh instance is a no-op.
+  ndk.signer = signer;
+  ndk.cacheAdapter = dexieAdapter;
 
   // Update stores (early to ensure UI can display loading state)
   d.log('Updating NDK and user stores');
@@ -109,6 +115,44 @@ export async function initNDK(signer: NDKSigner) {
 
 function dbName(npub: string) {
   return `nostr-cache-${npub.slice(0, 8)}`
+}
+
+/** In-flight read-only init, shared so concurrent fetches make ONE instance. */
+let readonlyInit: Promise<NDKSvelte> | null = null;
+
+/**
+ * A signer-less NDK for READ paths only — what lets a logged-out visitor
+ * fetch public events (plebchat visitor-mode.md). No user, no Dexie cache
+ * (the cache is per-npub and there is no npub); a later real login runs
+ * initNDK, which attaches the signer and cache to this same instance.
+ */
+export async function initReadonlyNDK(): Promise<NDKSvelte> {
+  const existing = get(ndkInstance);
+  if (existing) return existing;
+  readonlyInit ??= (async () => {
+    const d = debug.extend('initReadonlyNDK');
+    d.log('Initializing read-only NDK (no signer)');
+    markConfigConsumed();
+    const ndk = new NDKSvelte({
+      explicitRelayUrls: getConfig().relays,
+      enableOutboxModel: false,
+      autoFetchUserMutelist: false,
+    });
+    ndkInstance.set(ndk);
+    try {
+      await ndk.connect();
+      relaySetup(ndk);
+    } catch (err) {
+      d.error('Failed to connect to relays:', err);
+      // Continue — fetches will simply find nothing until a relay answers.
+    }
+    return ndk;
+  })();
+  try {
+    return await readonlyInit;
+  } finally {
+    readonlyInit = null;
+  }
 }
 
 /**
