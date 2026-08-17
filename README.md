@@ -1,5 +1,10 @@
 # CypherTap
 
+> **FROZEN (2026-08-17).** PlebChat absorbed this library's identity/transport
+> core into its own `app/src/lib/nostr/` (per its BACKLOG § Cyphertap
+> deprecation) and removed the submodule. This repo stays up as history and
+> attribution (MIT); no further development happens here.
+
 **Nostr, Lightning & Ecash in a Single Svelte Component**
 
 Stop reinventing the wheel for every Nostr app. CypherTap gives you a complete authentication and payment solution with both a ready-to-use UI component and a comprehensive programmatic API - drop it in your Svelte app and you're done.
